@@ -1,0 +1,257 @@
+import java.io.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Scanner;
+
+enum RoomCategory {
+    STANDARD(1200.00), DELUXE(2500.00), SUITE(5000.00);
+    
+    private final double basePrice;
+    RoomCategory(double basePrice) {
+      this.basePrice = basePrice; 
+    }
+    public double getBasePrice() { 
+      return basePrice; 
+    }
+}
+
+enum PaymentStatus { PENDING, PAID }
+
+class Room implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private int roomNumber;
+    private RoomCategory category;
+    private boolean isAvailable;
+
+    public Room(int roomNumber, RoomCategory category) {
+        this.roomNumber = roomNumber;
+        this.category = category;
+        this.isAvailable = true;
+    }
+
+    public int getRoomNumber() { 
+      return roomNumber;
+    }
+    public RoomCategory getCategory() { 
+      return category;
+    }
+    public boolean isAvailable() {
+      return isAvailable; 
+    }
+    public void setAvailable(boolean available) { 
+      this.isAvailable = available; 
+    }
+}
+
+class Payment implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private String transactionId;
+    private double amount;
+    private PaymentStatus status;
+
+    public Payment(double amount) {
+        this.transactionId = "TXN" + (int)(Math.random() * 900000 + 100000);
+        this.amount = amount;
+        this.status = PaymentStatus.PENDING;
+    }
+
+    public void processPayment() { this.status = PaymentStatus.PAID; }
+    public String getTransactionId() { return transactionId; }
+    public double getAmount() { return amount; }
+    public PaymentStatus getStatus() { return status; }
+}
+
+class Reservation implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private String bookingId;
+    private String guestName;
+    private Room room;
+    private int stayNights;
+    private Payment payment;
+
+    public Reservation(String guestName, Room room, int stayNights) {
+        this.bookingId = "RES" + (int)(Math.random() * 90000 + 10000);
+        this.guestName = guestName;
+        this.room = room;
+        this.stayNights = stayNights;
+        this.payment = new Payment(room.getCategory().getBasePrice() * stayNights);
+    }
+
+    public String getBookingId() {
+      return bookingId;
+    }
+    public String getGuestName() { 
+      return guestName;
+    }
+    public Room getRoom() {
+      return room; 
+    }
+    public int getStayNights() { 
+      return stayNights;
+    }
+    public Payment getPayment() { 
+      return payment;
+    }
+}
+
+
+
+class HotelManager {
+    private List<Room> rooms;
+    private List<Reservation> reservations;
+    private final String ROOMS_FILE = "rooms_db.dat";
+    private final String BOOKINGS_FILE = "bookings_db.dat";
+
+    public HotelManager() {
+        rooms = new ArrayList<>();
+        reservations = new ArrayList<>();
+        loadData();
+    }
+
+    // Initialize layout default items if database files do not exist
+    private void initializeDefaultRooms() {
+        rooms.add(new Room(101, RoomCategory.STANDARD));
+        rooms.add(new Room(102, RoomCategory.STANDARD));
+        rooms.add(new Room(201, RoomCategory.DELUXE));
+        rooms.add(new Room(202, RoomCategory.DELUXE));
+        rooms.add(new Room(301, RoomCategory.SUITE));
+    }
+
+    // Search Rooms by explicit Category Filter
+    public List<Room> searchRooms(RoomCategory category) {
+        List<Room> availableCategorized = new ArrayList<>();
+        for (Room r : rooms) {
+            if (r.getCategory() == category && r.isAvailable()) {
+                availableCategorized.add(r);
+            }
+        }
+        return availableCategorized;
+    }
+
+    // Reservation Management Core Functions
+    public Reservation createBooking(String guestName, int roomNo, int nights) {
+        for (Room r : rooms) {
+            if (r.getRoomNumber() == roomNo && r.isAvailable()) {
+                r.setAvailable(false);
+                Reservation res = new Reservation(guestName, r, nights);
+                reservations.add(res);
+                saveData();
+                return res;
+            }
+        }
+        return null;
+    }
+
+    public boolean cancelBooking(String bookingId) {
+        for (Reservation res : reservations) {
+            if (res.getBookingId().equalsIgnoreCase(bookingId)) {
+                res.getRoom().setAvailable(true);
+                reservations.remove(res);
+                saveData();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public Reservation findBooking(String bookingId) {
+        for (Reservation res : reservations) {
+            if (res.getBookingId().equalsIgnoreCase(bookingId)) {
+                return res;
+            }
+        }
+        return null;
+    }
+
+    public void saveData() {
+        try (ObjectOutputStream oosRooms = new ObjectOutputStream(new FileOutputStream(ROOMS_FILE));
+             ObjectOutputStream oosBookings = new ObjectOutputStream(new FileOutputStream(BOOKINGS_FILE))) {
+            oosRooms.writeObject(rooms);
+            oosBookings.writeObject(reservations);
+        } catch (IOException e) {
+            System.out.println("⚠️ Fatal File Save Error: " + e.getMessage());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public void loadData() {
+        File rFile = new File(ROOMS_FILE);
+        File bFile = new File(BOOKINGS_FILE);
+
+        if (!rFile.exists() || !bFile.exists()) {
+            initializeDefaultRooms();
+            saveData();
+            return;
+        }
+
+        try (ObjectInputStream oisRooms = new ObjectInputStream(new FileInputStream(ROOMS_FILE));
+             ObjectInputStream oisBookings = new ObjectInputStream(new FileInputStream(BOOKINGS_FILE))) {
+            rooms = (List<Room>) oisRooms.readObject();
+            reservations = (List<Reservation>) oisBookings.readObject();
+        } catch (Exception e) {
+            System.out.println("⚠️ Read Error. Reinitializing clean memory logs.");
+            initializeDefaultRooms();
+        }
+    }
+
+public class HotelReservationSystem {
+    public static void main(String[] args) {
+        HotelManager manager = new HotelManager();
+        Scanner sc = new Scanner(System.in);
+        int choice;
+
+        do {
+            System.out.println("\n === PERSISTENT HOTEL MANAGEMENT SYSTEM ===");
+            System.out.println("1. Search Available Rooms By Category");
+            System.out.println("2. Book a Room & Process simulated Payment");
+            System.out.println("3. Cancel a Reservation");
+            System.out.println("4. Check Complete Booking Details View");
+            System.out.println("5. Exit System Engine");
+            System.out.print("Please confirm structural selection index: ");
+
+            while (!sc.hasNextInt()) {
+                System.out.println("Invalid payload parsing. Insert integers only.");
+                sc.next();
+            }
+            choice = sc.nextInt();
+            sc.nextLine(); 
+
+            switch (choice) {
+                case 1:
+                    System.out.println("\nSelect Room Category: 1. STANDARD  2. DELUXE  3. SUITE");
+                    int catChoice = sc.nextInt();
+                    RoomCategory filterCat = (catChoice == 3) ? RoomCategory.SUITE : (catChoice == 2) ? RoomCategory.DELUXE : RoomCategory.STANDARD;
+                    
+                    List<Room> avail = manager.searchRooms(filterCat);
+                    System.out.println("\n--- Search Results (" + filterCat + ") ---");
+                    if (avail.isEmpty()) {
+                        System.out.println("No vacancies exist inside this tier level framework.");
+                    } else {
+                        for (Room r : avail) {
+                            System.out.printf("Room #%d | Rate: Rs. %.2f/night\n", r.getRoomNumber(), r.getCategory().getBasePrice());
+                        }
+                    }
+                    break;
+
+                case 2:
+                    System.out.print("\nEnter Guest Registration Name: ");
+                    String name = sc.nextLine();
+                    System.out.println("Categories: 1. STANDARD  2. DELUXE  3. SUITE");
+                    int targetCatIdx = sc.nextInt();
+                    RoomCategory targetCat = (targetCatIdx == 3) ? RoomCategory.SUITE : (targetCatIdx == 2) ? RoomCategory.DELUXE : RoomCategory.STANDARD;
+
+                    List<Room> options = manager.searchRooms(targetCat);
+                    if (options.isEmpty()) {
+                        System.out.println("No matching category allocations left. Transaction aborted.");
+                        break;
+                    }
+
+                    System.out.print("Select specific Room Number from choices above: ");
+                    int roomNum = sc.nextInt();
+                    System.out.print("Enter structural planned stay duration (nights): ");
+                    int nights = sc.nextInt();
+
+                    Reservation newRes = manager.createBooking(name, roomNum, nights);
+                    if (newRes != null) {
+                        System.out.println("\n Room Reserved. Booking ID generated: " + newRes.getBookingId());
+                        System.out.printf("Total Fee Accrued: Rs. %.2f\n", newRes.getPayment().getAmount());
