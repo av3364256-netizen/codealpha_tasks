@@ -1,0 +1,159 @@
+import java.io.*;
+import java.util.*;
+
+class Stock {
+    private String symbol;
+    private String name;
+    private double price;
+
+    public Stock(String symbol, String name, double price) {
+        this.symbol = symbol;
+        this.name = name;
+        this.price = price;
+    }
+
+    public String getSymbol() { return symbol; }
+    public String getName() { return name; }
+    public double getPrice() { return price; }
+
+    public void updatePrice() {
+        // Random price fluctuation
+        double change = (Math.random() - 0.5) * 10;
+        price = Math.max(1, price + change);
+    }
+
+    @Override
+    public String toString() {
+        return symbol + " (" + name + ") - $" + String.format("%.2f", price);
+    }
+}
+
+class Portfolio {
+    private Map<String, Integer> holdings = new HashMap<>();
+    private double cashBalance;
+
+    public Portfolio(double initialCash) {
+        this.cashBalance = initialCash;
+    }
+
+    public void buyStock(Stock stock, int quantity) {
+        double cost = stock.getPrice() * quantity;
+        if (cashBalance >= cost) {
+            cashBalance -= cost;
+            holdings.put(stock.getSymbol(), holdings.getOrDefault(stock.getSymbol(), 0) + quantity);
+            System.out.println("Bought " + quantity + " shares of " + stock.getSymbol());
+        } else {
+            System.out.println("Not enough cash!");
+        }
+    }
+
+    public void sellStock(Stock stock, int quantity) {
+        int owned = holdings.getOrDefault(stock.getSymbol(), 0);
+        if (owned >= quantity) {
+            holdings.put(stock.getSymbol(), owned - quantity);
+            cashBalance += stock.getPrice() * quantity;
+            System.out.println("Sold " + quantity + " shares of " + stock.getSymbol());
+        } else {
+            System.out.println("Not enough shares!");
+        }
+    }
+
+    public void displayPortfolio(Map<String, Stock> marketStocks) {
+        System.out.println("\n--- Portfolio ---");
+        System.out.println("Cash Balance: $" + String.format("%.2f", cashBalance));
+        double totalValue = cashBalance;
+        for (String symbol : holdings.keySet()) {
+            int qty = holdings.get(symbol);
+            double value = qty * marketStocks.get(symbol).getPrice();
+            totalValue += value;
+            System.out.println(symbol + ": " + qty + " shares, Value $" + String.format("%.2f", value));
+        }
+        System.out.println("Total Portfolio Value: $" + String.format("%.2f", totalValue));
+    }
+
+    public void saveToFile(String filename) throws IOException {
+        try (PrintWriter pw = new PrintWriter(new FileWriter(filename))) {
+            pw.println(cashBalance);
+            for (String symbol : holdings.keySet()) {
+                pw.println(symbol + "," + holdings.get(symbol));
+            }
+        }
+    }
+
+    public void loadFromFile(String filename) throws IOException {
+        try (BufferedReader br = new BufferedReader(new FileReader(filename))) {
+            cashBalance = Double.parseDouble(br.readLine());
+            holdings.clear();
+            String line;
+            while ((line = br.readLine()) != null) {
+                String[] parts = line.split(",");
+                holdings.put(parts[0], Integer.parseInt(parts[1]));
+            }
+        }
+    }
+}
+
+public class MainApp {
+    public static void main(String[] args) throws IOException {
+        Map<String, Stock> marketStocks = new HashMap<>();
+        marketStocks.put("AAPL", new Stock("AAPL", "Apple Inc.", 150));
+        marketStocks.put("GOOG", new Stock("GOOG", "Alphabet Inc.", 2800));
+        marketStocks.put("TSLA", new Stock("TSLA", "Tesla Inc.", 700));
+
+        Portfolio portfolio = new Portfolio(10000);
+
+        Scanner sc = new Scanner(System.in);
+        while (true) {
+            System.out.println("\n--- Stock Trading Menu ---");
+            System.out.println("1. View Market");
+            System.out.println("2. Buy Stock");
+            System.out.println("3. Sell Stock");
+            System.out.println("4. View Portfolio");
+            System.out.println("5. Save Portfolio");
+            System.out.println("6. Load Portfolio");
+            System.out.println("7. Exit");
+            int choice = sc.nextInt();
+
+            switch (choice) {
+                case 1:
+                    for (Stock s : marketStocks.values()) {
+                        s.updatePrice();
+                        System.out.println(s);
+                    }
+                    break;
+                case 2:
+                    System.out.print("Enter symbol: ");
+                    String buySymbol = sc.next();
+                    System.out.print("Enter quantity: ");
+                    int buyQty = sc.nextInt();
+                    if (marketStocks.containsKey(buySymbol)) {
+                        portfolio.buyStock(marketStocks.get(buySymbol), buyQty);
+                    }
+                    break;
+                case 3:
+                    System.out.print("Enter symbol: ");
+                    String sellSymbol = sc.next();
+                    System.out.print("Enter quantity: ");
+                    int sellQty = sc.nextInt();
+                    if (marketStocks.containsKey(sellSymbol)) {
+                        portfolio.sellStock(marketStocks.get(sellSymbol), sellQty);
+                    }
+                    break;
+                case 4:
+                    portfolio.displayPortfolio(marketStocks);
+                    break;
+                case 5:
+                    portfolio.saveToFile("portfolio.txt");
+                    System.out.println("Portfolio saved.");
+                    break;
+                case 6:
+                    portfolio.loadFromFile("portfolio.txt");
+                    System.out.println("Portfolio loaded.");
+                    break;
+                case 7:
+                    System.out.println("Exiting...");
+                    return;
+            }
+        }
+    }
+}
