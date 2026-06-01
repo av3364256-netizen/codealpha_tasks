@@ -1,0 +1,126 @@
+import java.util.ArrayList;
+import java.util.Scanner;
+class Student {
+    private String name;
+    private double marks;
+
+    public Student(String name, double marks) {
+        this.name = name;
+        this.marks = marks;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public double getMarks() {
+        return marks;
+    }
+    public char getLetterGrade() {
+        if (marks >= 90) return 'A';
+        if (marks >= 80) return 'B';
+        if (marks >= 70) return 'C';
+        if (marks >= 60) return 'D';
+        return 'F';
+    }
+}
+public class GradeTrackerApp {
+    public static void main(String[] args) {
+        ArrayList<Student> studentList = new ArrayList<>();
+        Scanner scanner = new Scanner(System.in);
+        int choice;
+
+        System.out.println("=== Welcome to the Student Grade Tracker ===");
+
+        do {
+            System.out.println("\n--- Main Menu ---");
+            System.out.println("1. Add Student and Grade");
+            System.out.println("2. Display All Student Grades");
+            System.out.println("3. View Class Performance Report");
+            System.out.println("4. Exit");
+            System.out.print("Enter your choice: ");
+            
+  
+            while (!scanner.hasNextInt()) {
+                System.out.println("Invalid input! Please enter a number.");
+                scanner.next();
+            }
+            choice = scanner.nextInt();
+            scanner.nextLine(); 
+
+            switch (choice) {
+                case 1:
+                
+                    System.out.print("Enter student name: ");
+                    String name = scanner.nextLine();
+                    
+                    double marks = -1;
+                    while (marks < 0 || marks > 100) {
+                        System.out.print("Enter marks (0 - 100): ");
+                        if (scanner.hasNextDouble()) {
+                            marks = scanner.nextDouble();
+                            if (marks < 0 || marks > 100) {
+                                System.out.println("Marks must be between 0 and 100.");
+                            }
+                        } else {
+                            System.out.println("Invalid number! Try again.");
+                            scanner.next(); // Clear invalid token
+                        }
+                    }
+                    studentList.add(new Student(name, marks));
+                    System.out.println("Student added successfully!");
+                    break;
+
+                case 2:
+    
+                    if (studentList.isEmpty()) {
+                        System.out.println("No student records available yet.");
+                    } else {
+                        System.out.println("\n--- Student Grades ---");
+                        System.out.printf("%-15s %-10s %-10s\n", "Name", "Marks", "Grade");
+                        System.out.println("-------------------------------------");
+                        for (Student s : studentList) {
+                            System.out.printf("%-15s %-10.2f %-10c\n", s.getName(), s.getMarks(), s.getLetterGrade());
+                        }
+                    }
+                    break;
+
+                case 3:
+              
+                    if (studentList.isEmpty()) {
+                        System.out.println("No records to evaluate data from.");
+                    } else {
+                        double total = 0;
+                        Student highest = studentList.get(0);
+                        Student lowest = studentList.get(0);
+
+                        for (Student s : studentList) {
+                            total += s.getMarks();
+                            if (s.getMarks() > highest.getMarks()) highest = s;
+                            if (s.getMarks() < lowest.getMarks()) lowest = s;
+                        }
+
+                        double average = total / studentList.size();
+
+                        System.out.println("\n--- Class Performance Report ---");
+                        System.out.printf("Total Students : %d\n", studentList.size());
+                        System.out.printf("Class Average  : %.2f%%\n", average);
+                        System.out.printf("Highest Scorer : %s (%.2f%% - Grade %c)\n", 
+                                highest.getName(), highest.getMarks(), highest.getLetterGrade());
+                        System.out.printf("Lowest Scorer  : %s (%.2f%% - Grade %c)\n", 
+                                lowest.getName(), lowest.getMarks(), lowest.getLetterGrade());
+                    }
+                    break;
+
+                case 4:
+                    System.out.println("Exiting application. Goodbye!");
+                    break;
+
+                default:
+                    System.out.println("Invalid option selected. Choose 1-4.");
+            }
+        } while (choice != 4);
+
+        scanner.close();
+    }
+}
